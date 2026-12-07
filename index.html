@@ -1,0 +1,1178 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#f3ead7">
+<title>Palavras Cruzadas · cl0udly</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: Georgia, "Times New Roman", serif;
+  background: #f3ead7;
+  color: #1c1a17;
+  min-height: 100vh;
+  padding: 10px 12px 48px;
+}
+.shell { max-width: 480px; margin: 0 auto; }
+
+header { text-align: center; margin: 4px 0 10px; }
+header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
+.edition { margin: 2px 0 0; font-size: 12px; color: #7a6a4f; font-style: italic; }
+
+.clue-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #f3ead7;
+  padding: 8px 2px;
+  border-bottom: 1px dashed #c9b992;
+  margin-bottom: 8px;
+}
+.dir-badge {
+  flex: none;
+  min-width: 46px;
+  padding: 6px 8px;
+  border: 1.5px solid #17130e;
+  border-radius: 8px;
+  background: #fffdf6;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.clue-text { min-width: 0; }
+#clueText { margin: 0; font-size: 15px; line-height: 1.25; }
+.clue-meta { margin: 1px 0 0; font-size: 11px; color: #7a6a4f; font-style: italic; }
+
+.grid-wrap { width: 100%; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 15), 1fr);
+  border: 2px solid #17130e;
+  background: #17130e;
+  width: 100%;
+}
+.cell {
+  position: relative;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fffdf6;
+  border: 1px solid #17130e;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-weight: 700;
+  font-size: clamp(10px, 2.7vw, 16px);
+  line-height: 1;
+  user-select: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+.cell.black { background: #17130e; border-color: #17130e; cursor: default; }
+.cell .num {
+  position: absolute;
+  top: 0;
+  left: 1px;
+  font-size: clamp(5px, 1.4vw, 8px);
+  font-weight: 600;
+  color: #4a4235;
+}
+.cell.in-entry { background: #fbeab3; }
+.cell.selected { background: #f5c542; }
+.cell.wrong .letter { color: #b3261e; }
+.cell.revealed .letter { color: #7d6a45; font-style: italic; }
+
+.pad-panel {
+  margin-top: 10px;
+  border: 2px solid #17130e;
+  border-radius: 12px;
+  background: #fffdf6;
+  overflow: hidden;
+}
+.pad-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 10px;
+  border-bottom: 1px dashed #d8cdb4;
+}
+.pad-label { font-size: 12px; color: #7a6a4f; font-style: italic; }
+.pad-actions { display: flex; gap: 6px; }
+.pad-actions button {
+  border: 1.5px solid #17130e;
+  background: #fffdf6;
+  border-radius: 7px;
+  font-size: 15px;
+  line-height: 1;
+  padding: 4px 9px;
+  cursor: pointer;
+}
+#pad {
+  display: block;
+  width: 100%;
+  height: 104px;
+  touch-action: none;
+  cursor: crosshair;
+  background-image: radial-gradient(rgba(60, 50, 30, .12) 1px, transparent 1.2px);
+  background-size: 14px 14px;
+}
+.candidates { display: flex; gap: 8px; padding: 2px 10px 10px; flex-wrap: wrap; min-height: 8px; }
+.chip {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1.5px solid #17130e;
+  background: #fffdf6;
+  font-weight: 700;
+  font-size: 17px;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  cursor: pointer;
+}
+.chip.best { background: #17130e; color: #fffdf6; }
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+.key {
+  padding: 9px 0;
+  font-size: 16px;
+  font-weight: 700;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  border: 1.5px solid #17130e;
+  border-radius: 8px;
+  background: #fffdf6;
+  cursor: pointer;
+}
+.key.wide { grid-column: span 2; }
+
+.mode-switch { display: flex; gap: 8px; margin-top: 10px; }
+.mode {
+  flex: 1;
+  padding: 8px;
+  border: 1.5px solid #17130e;
+  border-radius: 9px;
+  background: #fffdf6;
+  font-family: Georgia, serif;
+  font-size: 13px;
+  cursor: pointer;
+}
+.mode.active { background: #17130e; color: #fffdf6; }
+
+.clue-lists { margin-top: 14px; }
+.tabs { display: flex; gap: 0; border-bottom: 2px solid #17130e; }
+.tab {
+  flex: 1;
+  padding: 8px;
+  border: 2px solid #17130e;
+  border-bottom: none;
+  border-radius: 9px 9px 0 0;
+  background: #e9dec4;
+  font-family: Georgia, serif;
+  font-size: 13px;
+  cursor: pointer;
+  opacity: .75;
+}
+.tab + .tab { margin-left: 6px; }
+.tab.active { background: #fffdf6; opacity: 1; font-weight: 700; }
+.clue-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px 2px;
+  max-height: 280px;
+  overflow-y: auto;
+  background: #fffdf6;
+  border: 2px solid #17130e;
+  border-top: none;
+  border-radius: 0 0 9px 9px;
+}
+.clue-item {
+  display: flex;
+  gap: 8px;
+  padding: 5px 8px;
+  font-size: 13.5px;
+  line-height: 1.3;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.clue-item.active { background: #fbeab3; }
+.cnum { flex: none; min-width: 22px; font-weight: 700; font-family: "Trebuchet MS", Verdana, sans-serif; }
+
+.actions { display: flex; gap: 8px; margin-top: 14px; }
+.actions button {
+  flex: 1;
+  padding: 10px;
+  border: 2px solid #17130e;
+  border-radius: 10px;
+  background: #fffdf6;
+  font-family: Georgia, serif;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.actions #btnCheck { background: #f5c542; }
+.actions #btnReveal { background: #fffdf6; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  background: #17130e;
+  color: #fffdf6;
+  padding: 10px 16px;
+  border-radius: 20px;
+  font-size: 13.5px;
+  z-index: 20;
+  max-width: 86vw;
+  text-align: center;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(23, 19, 14, .45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+  padding: 20px;
+}
+.overlay[hidden] { display: none; }
+.win-card {
+  background: #fffdf6;
+  border: 2px solid #17130e;
+  border-radius: 16px;
+  padding: 22px 18px;
+  text-align: center;
+  max-width: 320px;
+  width: 100%;
+}
+.win-card .cloud { font-size: 40px; }
+.win-card h2 { margin: 6px 0; }
+.win-card p { margin: 0 0 14px; color: #5a4e3a; }
+.win-card button + button { margin-left: 6px; }
+.win-card button {
+  padding: 10px 16px;
+  border: 2px solid #17130e;
+  border-radius: 10px;
+  background: #f5c542;
+  font-family: Georgia, serif;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <h1>Palavras Cruzadas</h1>
+    <p class="edition">Edição cl0udly · estilo Coquetel</p>
+  </header>
+
+  <section class="clue-bar">
+    <button id="dirBadge" class="dir-badge" title="Trocar direção">?</button>
+    <div class="clue-text">
+      <p id="clueText">Toque em um quadrinho para começar</p>
+      <p id="clueMeta" class="clue-meta"></p>
+    </div>
+  </section>
+
+  <div id="gridWrap" class="grid-wrap">
+    <div id="grid" class="grid" role="grid" aria-label="Grade de palavras cruzadas"></div>
+  </div>
+
+  <section id="padPanel">
+    <div class="pad-panel">
+      <div class="pad-head">
+        <span class="pad-label">Escreva a letra com a caneta</span>
+        <span class="pad-actions">
+          <button id="undoStroke" title="Desfazer traço">↩</button>
+          <button id="clearCell" title="Apagar letra">⌫</button>
+        </span>
+      </div>
+      <canvas id="pad"></canvas>
+      <div id="candidates" class="candidates"></div>
+    </div>
+  </section>
+
+  <div class="mode-switch">
+    <button id="modePen" class="mode active">✍️ caneta</button>
+    <button id="modeKeys" class="mode">⌨️ teclado</button>
+  </div>
+
+  <div id="keypad" class="keypad" hidden></div>
+
+  <section class="clue-lists">
+    <div class="tabs">
+      <button class="tab active" data-tab="H">Horizontais</button>
+      <button class="tab" data-tab="V">Verticais</button>
+    </div>
+    <ol id="clueListH" class="clue-list"></ol>
+    <ol id="clueListV" class="clue-list" hidden></ol>
+  </section>
+
+  <div class="actions">
+    <button id="btnCheck">Conferir</button>
+    <button id="btnReveal">Revelar</button>
+    <button id="btnClear">Limpar</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<div id="winOverlay" class="overlay" hidden>
+  <div class="win-card">
+    <div class="cloud">☁️</div>
+    <h2>Parabéns!</h2>
+    <p>Você completou o desafio inteiro.</p>
+    <button id="winClose">Fechar</button>
+    <button id="winAgain">Jogar de novo</button>
+  </div>
+</div>
+
+<script>window.__PUZZLE__ = {"title": "Palavras Cruzadas", "edition": "Edição cl0udly", "grid": [["#", "P", "R", "O", "F", "E", "S", "S", "O", "R", "#", "#", "L", "#", "C"], ["#", "I", "#", "#", "E", "#", "#", "#", "#", "#", "C", "H", "U", "V", "A"], ["#", "P", "#", "F", "L", "O", "R", "E", "S", "T", "A", "#", "A", "#", "O"], ["P", "A", "O", "#", "I", "#", "#", "S", "#", "#", "R", "#", "#", "#", "#"], ["#", "#", "#", "#", "C", "#", "#", "C", "#", "#", "N", "#", "#", "#", "A"], ["#", "P", "R", "A", "I", "A", "#", "O", "#", "C", "A", "F", "E", "#", "M"], ["#", "#", "#", "#", "D", "#", "#", "L", "#", "#", "V", "#", "#", "#", "I"], ["#", "B", "O", "L", "A", "#", "S", "A", "M", "B", "A", "#", "#", "#", "G"], ["#", "#", "#", "#", "D", "#", "#", "#", "#", "#", "L", "I", "V", "R", "O"], ["#", "F", "U", "T", "E", "B", "O", "L", "#", "#", "#", "#", "E", "#", "#"], ["#", "#", "#", "U", "#", "R", "#", "#", "#", "M", "#", "#", "L", "#", "#"], ["#", "O", "#", "C", "#", "A", "R", "A", "R", "A", "#", "C", "A", "S", "A"], ["O", "N", "D", "A", "#", "S", "#", "M", "#", "R", "#", "#", "#", "O", "#"], ["#", "C", "#", "N", "#", "I", "#", "O", "#", "#", "#", "G", "O", "L", "#"], ["G", "A", "T", "O", "#", "L", "#", "R", "I", "O", "#", "#", "#", "#", "#"]], "numbers": {"0,1": 1, "0,4": 2, "0,12": 3, "0,14": 4, "1,10": 5, "2,3": 6, "2,7": 7, "3,0": 8, "4,14": 9, "5,1": 10, "5,9": 11, "7,1": 12, "7,6": 13, "8,10": 14, "8,12": 15, "9,1": 16, "9,3": 17, "9,5": 18, "10,9": 19, "11,1": 20, "11,5": 21, "11,7": 22, "11,11": 23, "11,13": 24, "12,0": 25, "13,11": 26, "14,0": 27, "14,7": 28}, "entries": [{"num": 1, "dir": "H", "row": 0, "col": 1, "len": 9, "answer": "PROFESSOR", "clue": "Quem ensina na sala de aula"}, {"num": 1, "dir": "V", "row": 0, "col": 1, "len": 4, "answer": "PIPA", "clue": "Brinquedo que voa com o vento"}, {"num": 2, "dir": "V", "row": 0, "col": 4, "len": 10, "answer": "FELICIDADE", "clue": "Estado de quem está alegre"}, {"num": 3, "dir": "V", "row": 0, "col": 12, "len": 3, "answer": "LUA", "clue": "Brilha à noite e muda de fase"}, {"num": 4, "dir": "V", "row": 0, "col": 14, "len": 3, "answer": "CAO", "clue": "Melhor amigo do homem"}, {"num": 5, "dir": "H", "row": 1, "col": 10, "len": 5, "answer": "CHUVA", "clue": "Água que cai das nuvens"}, {"num": 5, "dir": "V", "row": 1, "col": 10, "len": 8, "answer": "CARNAVAL", "clue": "Festa de fevereiro com samba e fantasia"}, {"num": 6, "dir": "H", "row": 2, "col": 3, "len": 8, "answer": "FLORESTA", "clue": "Conjunto de árvores e bichos"}, {"num": 7, "dir": "V", "row": 2, "col": 7, "len": 6, "answer": "ESCOLA", "clue": "Lugar onde se aprende"}, {"num": 8, "dir": "H", "row": 3, "col": 0, "len": 3, "answer": "PAO", "clue": "Alimento que sai quentinho da padaria"}, {"num": 9, "dir": "V", "row": 4, "col": 14, "len": 5, "answer": "AMIGO", "clue": "Companheiro de todas as horas"}, {"num": 10, "dir": "H", "row": 5, "col": 1, "len": 5, "answer": "PRAIA", "clue": "Areia à beira-mar"}, {"num": 11, "dir": "H", "row": 5, "col": 9, "len": 4, "answer": "CAFE", "clue": "Bebida quente feita de grãos torrados"}, {"num": 12, "dir": "H", "row": 7, "col": 1, "len": 4, "answer": "BOLA", "clue": "É redonda e rola no campo"}, {"num": 13, "dir": "H", "row": 7, "col": 6, "len": 5, "answer": "SAMBA", "clue": "Ritmo nascido no Rio de Janeiro"}, {"num": 14, "dir": "H", "row": 8, "col": 10, "len": 5, "answer": "LIVRO", "clue": "Tem páginas e histórias"}, {"num": 15, "dir": "V", "row": 8, "col": 12, "len": 4, "answer": "VELA", "clue": "Acesa ilumina; no barco, aproveita o vento"}, {"num": 16, "dir": "H", "row": 9, "col": 1, "len": 7, "answer": "FUTEBOL", "clue": "Esporte com onze jogadores e uma bola"}, {"num": 17, "dir": "V", "row": 9, "col": 3, "len": 6, "answer": "TUCANO", "clue": "Ave de bico grande e colorido"}, {"num": 18, "dir": "V", "row": 9, "col": 5, "len": 6, "answer": "BRASIL", "clue": "País que fala português na América do Sul"}, {"num": 19, "dir": "V", "row": 10, "col": 9, "len": 3, "answer": "MAR", "clue": "Imensidão azul salgada"}, {"num": 20, "dir": "V", "row": 11, "col": 1, "len": 4, "answer": "ONCA", "clue": "Felino pintado da nossa fauna"}, {"num": 21, "dir": "H", "row": 11, "col": 5, "len": 5, "answer": "ARARA", "clue": "Ave colorida que fala"}, {"num": 22, "dir": "V", "row": 11, "col": 7, "len": 4, "answer": "AMOR", "clue": "Sentimento que faz o coração bater mais forte"}, {"num": 23, "dir": "H", "row": 11, "col": 11, "len": 4, "answer": "CASA", "clue": "Lugar onde a gente mora"}, {"num": 24, "dir": "V", "row": 11, "col": 13, "len": 3, "answer": "SOL", "clue": "Estrela que ilumina o nosso dia"}, {"num": 25, "dir": "H", "row": 12, "col": 0, "len": 4, "answer": "ONDA", "clue": "Movimento do mar que chega à praia"}, {"num": 26, "dir": "H", "row": 13, "col": 11, "len": 3, "answer": "GOL", "clue": "É o que o atacante quer fazer"}, {"num": 27, "dir": "H", "row": 14, "col": 0, "len": 4, "answer": "GATO", "clue": "Felino doméstico que mia"}, {"num": 28, "dir": "H", "row": 14, "col": 7, "len": 3, "answer": "RIO", "clue": "Água doce que corre para o mar"}]};</script>
+<script>
+(function (root) {
+  "use strict";
+
+  var TEMPLATES = {
+    A: [[[20, 92], [50, 8], [80, 92]], [[33, 62], [67, 62]]],
+    B: [[[25, 8], [25, 92]], [[25, 8], [60, 8], [72, 20], [72, 35], [60, 48], [25, 48]], [[25, 48], [62, 48], [76, 62], [76, 80], [62, 92], [25, 92]]],
+    C: [[[80, 20], [62, 8], [40, 8], [22, 26], [22, 72], [40, 92], [62, 92], [80, 80]]],
+    D: [[[25, 8], [25, 92]], [[25, 8], [60, 8], [80, 30], [80, 70], [60, 92], [25, 92]]],
+    E: [[[78, 8], [25, 8], [25, 92], [78, 92]], [[25, 50], [65, 50]]],
+    F: [[[78, 8], [25, 8], [25, 92]], [[25, 50], [65, 50]]],
+    G: [[[80, 20], [62, 8], [40, 8], [22, 26], [22, 72], [40, 92], [62, 92], [80, 80], [80, 55], [55, 55]]],
+    H: [[[25, 8], [25, 92]], [[75, 8], [75, 92]], [[25, 50], [75, 50]]],
+    I: [[[50, 8], [50, 92]]],
+    J: [[[70, 8], [70, 72], [58, 92], [36, 92], [25, 78]]],
+    K: [[[25, 8], [25, 92]], [[78, 8], [25, 55]], [[42, 42], [80, 92]]],
+    L: [[[25, 8], [25, 92], [80, 92]]],
+    M: [[[20, 92], [20, 8], [50, 55], [80, 8], [80, 92]]],
+    N: [[[22, 92], [22, 8], [78, 92], [78, 8]]],
+    O: [[[50, 8], [28, 20], [18, 50], [28, 80], [50, 92], [72, 80], [82, 50], [72, 20], [50, 8]]],
+    P: [[[25, 8], [25, 92]], [[25, 8], [62, 8], [78, 24], [78, 40], [62, 54], [25, 54]]],
+    Q: [[[50, 8], [28, 20], [18, 50], [28, 80], [50, 92], [72, 80], [82, 50], [72, 20], [50, 8]], [[60, 70], [85, 95]]],
+    R: [[[25, 8], [25, 92]], [[25, 8], [62, 8], [78, 24], [78, 40], [62, 54], [25, 54]], [[50, 54], [80, 92]]],
+    S: [[[78, 18], [60, 8], [38, 8], [24, 20], [24, 38], [38, 48], [62, 52], [76, 62], [76, 82], [60, 92], [36, 92], [20, 80]]],
+    T: [[[20, 8], [80, 8]], [[50, 8], [50, 92]]],
+    U: [[[22, 8], [22, 70], [36, 90], [64, 90], [78, 70], [78, 8]]],
+    V: [[[20, 8], [50, 92], [80, 8]]],
+    W: [[[14, 8], [32, 92], [50, 35], [68, 92], [86, 8]]],
+    X: [[[20, 8], [80, 92]], [[80, 8], [20, 92]]],
+    Y: [[[20, 8], [50, 50], [80, 8]], [[50, 50], [50, 92]]],
+    Z: [[[22, 8], [78, 8], [22, 92], [78, 92]]]
+  };
+
+  var RESAMPLE_TOTAL = 64;
+
+  function strokeLength(pts) {
+    var len = 0;
+    for (var i = 1; i < pts.length; i++) {
+      len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    }
+    return len;
+  }
+
+  function resampleStroke(pts, n) {
+    if (pts.length === 0 || n <= 0) return [];
+    if (pts.length === 1 || n === 1) return [[pts[0][0], pts[0][1]]];
+    var total = strokeLength(pts);
+    if (total === 0) {
+      var out = [];
+      for (var k = 0; k < n; k++) out.push([pts[0][0], pts[0][1]]);
+      return out;
+    }
+    var step = total / (n - 1);
+    var outPts = [[pts[0][0], pts[0][1]]];
+    var acc = 0;
+    var prev = pts[0];
+    var j = 1;
+    while (j < pts.length && outPts.length < n) {
+      var cur = pts[j];
+      var seg = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]);
+      if (acc + seg >= step) {
+        var t = (step - acc) / seg;
+        var nx = prev[0] + t * (cur[0] - prev[0]);
+        var ny = prev[1] + t * (cur[1] - prev[1]);
+        outPts.push([nx, ny]);
+        prev = [nx, ny];
+        acc = 0;
+      } else {
+        acc += seg;
+        prev = cur;
+        j++;
+      }
+    }
+    while (outPts.length < n) outPts.push([pts[pts.length - 1][0], pts[pts.length - 1][1]]);
+    return outPts;
+  }
+
+  function resampleStrokes(strokes, total) {
+    var clean = strokes.map(function (s) {
+      return s.filter(function (p) { return p && isFinite(p[0]) && isFinite(p[1]); });
+    }).filter(function (s) { return s.length > 0; });
+    if (!clean.length) return [];
+    var lengths = clean.map(strokeLength);
+    var sum = lengths.reduce(function (a, b) { return a + b; }, 0);
+    var counts;
+    if (sum === 0) {
+      counts = clean.map(function () { return Math.max(1, Math.floor(total / clean.length)); });
+    } else {
+      counts = lengths.map(function (l) {
+        return Math.max(2, Math.round((l / sum) * total));
+      });
+    }
+    var pts = [];
+    for (var i = 0; i < clean.length; i++) {
+      var rs = resampleStroke(clean[i], counts[i]);
+      for (var k = 0; k < rs.length; k++) {
+        var prev = rs[Math.max(0, k - 1)];
+        var next = rs[Math.min(rs.length - 1, k + 1)];
+        var tx = next[0] - prev[0], ty = next[1] - prev[1];
+        var tn = Math.hypot(tx, ty) || 1;
+        pts.push([rs[k][0], rs[k][1], tx / tn, ty / tn]);
+      }
+    }
+    return pts;
+  }
+
+  function normalize(points) {
+    if (!points.length) return [];
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    points.forEach(function (p) {
+      if (p[0] < minX) minX = p[0];
+      if (p[0] > maxX) maxX = p[0];
+      if (p[1] < minY) minY = p[1];
+      if (p[1] > maxY) maxY = p[1];
+    });
+    var w = maxX - minX, h = maxY - minY;
+    var scale = Math.max(w, h);
+    if (scale <= 0) scale = 1;
+    var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    return points.map(function (p) {
+      return [(p[0] - cx) / scale * 64, (p[1] - cy) / scale * 64, p[2] || 0, p[3] || 0];
+    });
+  }
+
+  function chamfer(a, b) {
+    if (!a.length || !b.length) return Infinity;
+    var DIR_WEIGHT = api.config.dirWeight;
+    function oneWay(src, dst) {
+      var sum = 0;
+      for (var i = 0; i < src.length; i++) {
+        var best = Infinity;
+        for (var j = 0; j < dst.length; j++) {
+          var dx = src[i][0] - dst[j][0];
+          var dy = src[i][1] - dst[j][1];
+          var d = Math.hypot(dx, dy);
+          var dot = src[i][2] * dst[j][2] + src[i][3] * dst[j][3];
+          if (src[i][2] || src[i][3]) {
+            if (dst[j][2] || dst[j][3]) d += DIR_WEIGHT * Math.min(1 - dot, 1 + dot);
+          }
+          if (d < best) best = d;
+        }
+        sum += best;
+      }
+      return sum / src.length;
+    }
+    return (oneWay(a, b) + oneWay(b, a)) / 2;
+  }
+
+  var templatePoints = {};
+  Object.keys(TEMPLATES).forEach(function (letter) {
+    templatePoints[letter] = normalize(resampleStrokes(TEMPLATES[letter], RESAMPLE_TOTAL));
+  });
+
+  function rotations() { return api.config.rotations; }
+
+  function rotatePoints(points, angleDeg) {
+    var a = angleDeg * Math.PI / 180;
+    var cos = Math.cos(a), sin = Math.sin(a);
+    return points.map(function (p) {
+      return [
+        p[0] * cos - p[1] * sin,
+        p[0] * sin + p[1] * cos,
+        p[2] * cos - p[3] * sin,
+        p[2] * sin + p[3] * cos
+      ];
+    });
+  }
+
+  function recognize(strokes, topN, alphabet) {
+    topN = topN || 3;
+    var pts = normalize(resampleStrokes(strokes, RESAMPLE_TOTAL));
+    if (!pts.length) return [];
+    var letters = Object.keys(templatePoints);
+    if (alphabet && alphabet.length) {
+      letters = letters.filter(function (l) { return alphabet.indexOf(l) !== -1; });
+    }
+    var best = {};
+    letters.forEach(function (letter) {
+      best[letter] = chamfer(pts, templatePoints[letter]);
+    });
+    var shortlist = letters.slice().sort(function (a, b) { return best[a] - best[b]; }).slice(0, 8);
+    shortlist.forEach(function (letter) {
+      rotations().forEach(function (angle) {
+        if (angle === 0) return;
+        var rotated = rotatePoints(pts, angle);
+        var d = chamfer(rotated, templatePoints[letter]);
+        if (d < best[letter]) best[letter] = d;
+      });
+    });
+    var results = letters.map(function (letter) {
+      return { letter: letter, distance: best[letter] };
+    });
+    results.sort(function (a, b) { return a.distance - b.distance; });
+    var top = results.slice(0, topN).map(function (r) {
+      return { letter: r.letter, confidence: Math.max(0, Math.min(1, 1 - r.distance / 28)) };
+    });
+    return top;
+  }
+
+  var api = {
+    recognize: recognize,
+    TEMPLATES: TEMPLATES,
+    resampleStrokes: resampleStrokes,
+    normalize: normalize,
+    chamfer: chamfer,
+    config: { dirWeight: 15, rotations: [-10, 0, 10] }
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  root.CrosswordRecognizer = api;
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+(function () {
+  "use strict";
+
+  var PUZZLE = window.__PUZZLE__;
+  var Rec = window.CrosswordRecognizer;
+  var N = PUZZLE.grid.length;
+  var STORAGE_KEY = "cl0udly-crossword-v1";
+
+  var solution = PUZZLE.grid;
+  var alphabet = [];
+  solution.forEach(function (row) {
+    row.forEach(function (ch) {
+      if (ch !== "#" && alphabet.indexOf(ch) === -1) alphabet.push(ch);
+    });
+  });
+
+  var letters = solution.map(function (row) {
+    return row.map(function (ch) { return ch === "#" ? null : ""; });
+  });
+  var revealed = solution.map(function (row) {
+    return row.map(function () { return false; });
+  });
+  var wrong = solution.map(function (row) {
+    return row.map(function () { return false; });
+  });
+
+  var entries = PUZZLE.entries.map(function (e) {
+    var cells = [];
+    for (var i = 0; i < e.len; i++) cells.push(e.dir === "H" ? [e.row, e.col + i] : [e.row + i, e.col]);
+    return { num: e.num, dir: e.dir, clue: e.clue, cells: cells };
+  });
+  var cellEntry = {};
+  entries.forEach(function (e, idx) {
+    e.cells.forEach(function (rc) {
+      var k = rc[0] + "," + rc[1];
+      (cellEntry[k] = cellEntry[k] || {})[e.dir] = idx;
+    });
+  });
+
+  var sel = null;
+  var won = false;
+
+  var gridEl = document.getElementById("grid");
+  var clueText = document.getElementById("clueText");
+  var clueMeta = document.getElementById("clueMeta");
+  var dirBadge = document.getElementById("dirBadge");
+  var cellEls = [];
+
+  gridEl.style.setProperty("--n", N);
+  for (var r = 0; r < N; r++) {
+    cellEls[r] = [];
+    for (var c = 0; c < N; c++) {
+      var d = document.createElement("div");
+      var black = solution[r][c] === "#";
+      d.className = "cell " + (black ? "black" : "white");
+      if (!black) {
+        var num = PUZZLE.numbers[r + "," + c];
+        if (num) {
+          var ns = document.createElement("span");
+          ns.className = "num";
+          ns.textContent = num;
+          d.appendChild(ns);
+        }
+        var ls = document.createElement("span");
+        ls.className = "letter";
+        d.appendChild(ls);
+        (function (rr, cc) {
+          d.addEventListener("click", function () { selectCell(rr, cc); });
+        })(r, c);
+      }
+      gridEl.appendChild(d);
+      cellEls[r][c] = d;
+    }
+  }
+
+  function currentEntry() {
+    if (!sel) return null;
+    var map = cellEntry[sel.r + "," + sel.c];
+    return map && map[sel.dir] !== undefined ? entries[map[sel.dir]] : null;
+  }
+
+  function selectCell(r, c, dir) {
+    var avail = cellEntry[r + "," + c] || {};
+    if (!sel || sel.r !== r || sel.c !== c) {
+      var prefer = dir || (sel ? sel.dir : "H");
+      if (avail[prefer] === undefined) prefer = avail.H !== undefined ? "H" : "V";
+      sel = { r: r, c: c, dir: prefer };
+    } else if (dir) {
+      if (avail[dir] !== undefined) sel.dir = dir;
+    } else if (avail.H !== undefined && avail.V !== undefined) {
+      sel.dir = sel.dir === "H" ? "V" : "H";
+    }
+    padClear();
+    render();
+  }
+
+  function entryIndexOf(e) {
+    for (var i = 0; i < e.cells.length; i++) {
+      if (e.cells[i][0] === sel.r && e.cells[i][1] === sel.c) return i;
+    }
+    return 0;
+  }
+
+  function advance(step) {
+    var e = currentEntry();
+    if (!e) return;
+    var idx = entryIndexOf(e);
+    var j = idx + step;
+    if (j < 0 || j >= e.cells.length) return;
+    sel.r = e.cells[j][0];
+    sel.c = e.cells[j][1];
+  }
+
+  function typeLetter(ch) {
+    if (!sel) return;
+    letters[sel.r][sel.c] = ch;
+    wrong[sel.r][sel.c] = false;
+    revealed[sel.r][sel.c] = false;
+    advance(1);
+    save();
+    render();
+    checkWin();
+  }
+
+  function backspace() {
+    if (!sel) return;
+    if (letters[sel.r][sel.c] !== "") {
+      letters[sel.r][sel.c] = "";
+    } else {
+      var e = currentEntry();
+      if (!e) return;
+      var idx = entryIndexOf(e);
+      if (idx > 0) {
+        sel.r = e.cells[idx - 1][0];
+        sel.c = e.cells[idx - 1][1];
+        letters[sel.r][sel.c] = "";
+      }
+    }
+    wrong[sel.r][sel.c] = false;
+    revealed[sel.r][sel.c] = false;
+    save();
+    render();
+  }
+
+  function render() {
+    var entryCells = {};
+    var e = currentEntry();
+    if (e) e.cells.forEach(function (rc) { entryCells[rc[0] + "," + rc[1]] = true; });
+    for (var r = 0; r < N; r++) {
+      for (var c = 0; c < N; c++) {
+        if (solution[r][c] === "#") continue;
+        var el = cellEls[r][c];
+        el.querySelector(".letter").textContent = letters[r][c] || "";
+        el.classList.toggle("in-entry", !!entryCells[r + "," + c]);
+        el.classList.toggle("selected", !!sel && sel.r === r && sel.c === c);
+        el.classList.toggle("wrong", wrong[r][c] && letters[r][c] !== "");
+        el.classList.toggle("revealed", revealed[r][c]);
+      }
+    }
+    if (sel && e) {
+      dirBadge.textContent = e.num + (e.dir === "H" ? " H" : " V");
+      clueText.textContent = e.clue;
+      clueMeta.textContent = "letra " + (entryIndexOf(e) + 1) + " de " + e.cells.length;
+    } else {
+      dirBadge.textContent = "?";
+      clueText.textContent = "Toque em um quadrinho para começar";
+      clueMeta.textContent = "";
+    }
+    var activeIdx = sel ? (cellEntry[sel.r + "," + sel.c] || {})[sel.dir] : undefined;
+    document.querySelectorAll(".clue-item").forEach(function (li) {
+      li.classList.toggle("active", Number(li.dataset.idx) === activeIdx);
+    });
+  }
+
+  /* ---------- pen pad ---------- */
+
+  var pad = document.getElementById("pad");
+  var pctx = pad.getContext("2d");
+  var strokes = [];
+  var curStroke = null;
+  var drawing = false;
+  var padTarget = null;
+  var padSettled = false;
+  var recognizeTimer = null;
+
+  function padVisible() {
+    return !document.getElementById("padPanel").hidden;
+  }
+
+  function padMetrics() {
+    var rect = pad.getBoundingClientRect();
+    return { w: rect.width, h: rect.height };
+  }
+
+  function resizePad() {
+    if (!padVisible()) return;
+    var m = padMetrics();
+    var dpr = window.devicePixelRatio || 1;
+    var W = Math.max(1, Math.round(m.w * dpr));
+    var H = Math.max(1, Math.round(m.h * dpr));
+    if (pad.width !== W || pad.height !== H) {
+      pad.width = W;
+      pad.height = H;
+      pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      redrawPad();
+    }
+  }
+
+  function drawStrokes(list) {
+    pctx.strokeStyle = "#1b1b3a";
+    pctx.fillStyle = "#1b1b3a";
+    pctx.lineWidth = 3.2;
+    pctx.lineCap = "round";
+    pctx.lineJoin = "round";
+    list.forEach(function (s) {
+      if (s.length === 1) {
+        pctx.beginPath();
+        pctx.arc(s[0][0], s[0][1], 1.6, 0, Math.PI * 2);
+        pctx.fill();
+        return;
+      }
+      if (s.length < 2) return;
+      pctx.beginPath();
+      pctx.moveTo(s[0][0], s[0][1]);
+      for (var i = 1; i < s.length; i++) pctx.lineTo(s[i][0], s[i][1]);
+      pctx.stroke();
+    });
+  }
+
+  function redrawPad() {
+    var m = padMetrics();
+    pctx.clearRect(0, 0, m.w, m.h);
+    drawStrokes(strokes);
+  }
+
+  function padClear() {
+    strokes = [];
+    padTarget = null;
+    clearTimeout(recognizeTimer);
+    updateCandidates([]);
+    redrawPad();
+  }
+
+  function padPos(ev) {
+    var rect = pad.getBoundingClientRect();
+    return [ev.clientX - rect.left, ev.clientY - rect.top];
+  }
+
+  pad.addEventListener("pointerdown", function (ev) {
+    if (!sel) return;
+    ev.preventDefault();
+    try { pad.setPointerCapture(ev.pointerId); } catch (err) {}
+    if (padSettled || !padTarget || padTarget.r !== sel.r || padTarget.c !== sel.c) {
+      strokes = [];
+      padSettled = false;
+      padTarget = { r: sel.r, c: sel.c };
+      updateCandidates([]);
+      clearTimeout(recognizeTimer);
+    }
+    drawing = true;
+    var p = padPos(ev);
+    curStroke = [p];
+    strokes.push(curStroke);
+    pctx.beginPath();
+    pctx.arc(p[0], p[1], 1.6, 0, Math.PI * 2);
+    pctx.fill();
+  });
+
+  pad.addEventListener("pointermove", function (ev) {
+    if (!drawing || !curStroke) return;
+    ev.preventDefault();
+    var events = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [ev];
+    for (var i = 0; i < events.length; i++) {
+      var p = padPos(events[i]);
+      var last = curStroke[curStroke.length - 1];
+      if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 0.8) continue;
+      pctx.beginPath();
+      pctx.moveTo(last[0], last[1]);
+      pctx.lineTo(p[0], p[1]);
+      pctx.stroke();
+      curStroke.push(p);
+    }
+  });
+
+  function endStroke(ev) {
+    if (!drawing) return;
+    drawing = false;
+    curStroke = null;
+    if (ev && ev.pointerId !== undefined) {
+      try { pad.releasePointerCapture(ev.pointerId); } catch (err) {}
+    }
+    clearTimeout(recognizeTimer);
+    recognizeTimer = setTimeout(recognizePad, 380);
+  }
+
+  pad.addEventListener("pointerup", endStroke);
+  pad.addEventListener("pointercancel", endStroke);
+  pad.addEventListener("pointerleave", function (ev) {
+    if (drawing && ev.pointerType === "mouse") endStroke(ev);
+  });
+
+  function updateCandidates(res) {
+    var box = document.getElementById("candidates");
+    box.innerHTML = "";
+    (res || []).forEach(function (cand, i) {
+      var b = document.createElement("button");
+      b.className = "chip" + (i === 0 ? " best" : "");
+      b.textContent = cand.letter;
+      b.addEventListener("click", function () { applyCandidate(cand.letter); });
+      box.appendChild(b);
+    });
+  }
+
+  function applyCandidate(letter) {
+    if (!padTarget) return;
+    letters[padTarget.r][padTarget.c] = letter;
+    wrong[padTarget.r][padTarget.c] = false;
+    revealed[padTarget.r][padTarget.c] = false;
+    if (sel && sel.r === padTarget.r && sel.c === padTarget.c) advance(1);
+    padSettled = true;
+    save();
+    render();
+    checkWin();
+  }
+
+  function recognizePad() {
+    if (!strokes.length || !padTarget) return;
+    var res = Rec.recognize(strokes, 5, alphabet);
+    updateCandidates(res);
+    if (res.length && res[0].confidence >= 0.3) {
+      letters[padTarget.r][padTarget.c] = res[0].letter;
+      wrong[padTarget.r][padTarget.c] = false;
+      revealed[padTarget.r][padTarget.c] = false;
+      if (sel && sel.r === padTarget.r && sel.c === padTarget.c) {
+        var pr = sel.r, pc = sel.c;
+        advance(1);
+        if (sel.r === pr && sel.c === pc) padSettled = true;
+      }
+      save();
+      render();
+      checkWin();
+    }
+  }
+
+  document.getElementById("undoStroke").addEventListener("click", function () {
+    if (!strokes.length) return;
+    strokes.pop();
+    redrawPad();
+    if (strokes.length) recognizePad();
+    else if (padTarget) {
+      letters[padTarget.r][padTarget.c] = "";
+      wrong[padTarget.r][padTarget.c] = false;
+      updateCandidates([]);
+      save();
+      render();
+    }
+  });
+
+  document.getElementById("clearCell").addEventListener("click", function () {
+    if (!sel) return;
+    letters[sel.r][sel.c] = "";
+    wrong[sel.r][sel.c] = false;
+    revealed[sel.r][sel.c] = false;
+    padClear();
+    save();
+    render();
+  });
+
+  /* ---------- keypad & modes ---------- */
+
+  var keypadEl = document.getElementById("keypad");
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(function (ch) {
+    var b = document.createElement("button");
+    b.className = "key";
+    b.textContent = ch;
+    b.addEventListener("click", function () { typeLetter(ch); });
+    keypadEl.appendChild(b);
+  });
+  var del = document.createElement("button");
+  del.className = "key wide";
+  del.textContent = "⌫";
+  del.addEventListener("click", backspace);
+  keypadEl.appendChild(del);
+
+  var modePen = document.getElementById("modePen");
+  var modeKeys = document.getElementById("modeKeys");
+  var padPanel = document.getElementById("padPanel");
+
+  function setMode(pen) {
+    padPanel.hidden = !pen;
+    keypadEl.hidden = pen;
+    modePen.classList.toggle("active", pen);
+    modeKeys.classList.toggle("active", !pen);
+    if (pen) resizePad();
+  }
+  modePen.addEventListener("click", function () { setMode(true); });
+  modeKeys.addEventListener("click", function () { setMode(false); });
+
+  dirBadge.addEventListener("click", function () {
+    if (!sel) return;
+    var avail = cellEntry[sel.r + "," + sel.c] || {};
+    if (avail.H !== undefined && avail.V !== undefined) {
+      sel.dir = sel.dir === "H" ? "V" : "H";
+      padClear();
+      render();
+    }
+  });
+
+  /* ---------- clue lists ---------- */
+
+  function buildClueList(dir, el) {
+    entries.forEach(function (e, idx) {
+      if (e.dir !== dir) return;
+      var li = document.createElement("li");
+      li.className = "clue-item";
+      li.dataset.idx = idx;
+      var n = document.createElement("span");
+      n.className = "cnum";
+      n.textContent = e.num;
+      var t = document.createElement("span");
+      t.className = "ctext";
+      t.textContent = e.clue;
+      li.appendChild(n);
+      li.appendChild(t);
+      li.addEventListener("click", function () {
+        selectCell(e.cells[0][0], e.cells[0][1], e.dir);
+        document.getElementById("gridWrap").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+      el.appendChild(li);
+    });
+  }
+  buildClueList("H", document.getElementById("clueListH"));
+  buildClueList("V", document.getElementById("clueListV"));
+
+  document.querySelectorAll(".tab").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      document.querySelectorAll(".tab").forEach(function (t) { t.classList.remove("active"); });
+      tab.classList.add("active");
+      var dir = tab.dataset.tab;
+      document.getElementById("clueListH").hidden = dir !== "H";
+      document.getElementById("clueListV").hidden = dir !== "V";
+    });
+  });
+
+  /* ---------- actions ---------- */
+
+  var toastTimer = null;
+  function toast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 2600);
+  }
+
+  function countFilled() {
+    var n = 0;
+    for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) if (letters[r][c]) n++;
+    return n;
+  }
+
+  function totalCells() {
+    var n = 0;
+    for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) if (solution[r][c] !== "#") n++;
+    return n;
+  }
+
+  document.getElementById("btnCheck").addEventListener("click", function () {
+    var bad = 0;
+    for (var r = 0; r < N; r++) {
+      for (var c = 0; c < N; c++) {
+        if (solution[r][c] === "#" || !letters[r][c]) continue;
+        wrong[r][c] = letters[r][c] !== solution[r][c];
+        if (wrong[r][c]) bad++;
+      }
+    }
+    render();
+    if (bad) toast(bad + (bad === 1 ? " letra errada" : " letras erradas") + " em vermelho");
+    else if (countFilled() === totalCells()) checkWin();
+    else toast("Até agora, tudo certo!");
+  });
+
+  document.getElementById("btnReveal").addEventListener("click", function () {
+    if (!window.confirm("Revelar todas as respostas?")) return;
+    for (var r = 0; r < N; r++) {
+      for (var c = 0; c < N; c++) {
+        if (solution[r][c] === "#") continue;
+        letters[r][c] = solution[r][c];
+        revealed[r][c] = true;
+        wrong[r][c] = false;
+      }
+    }
+    save();
+    render();
+  });
+
+  function clearBoard() {
+    for (var r = 0; r < N; r++) {
+      for (var c = 0; c < N; c++) {
+        if (solution[r][c] === "#") continue;
+        letters[r][c] = "";
+        revealed[r][c] = false;
+        wrong[r][c] = false;
+      }
+    }
+    padClear();
+    won = false;
+    save();
+    render();
+  }
+
+  document.getElementById("btnClear").addEventListener("click", function () {
+    if (!window.confirm("Apagar tudo e começar de novo?")) return;
+    clearBoard();
+  });
+
+  /* ---------- win ---------- */
+
+  function checkWin() {
+    if (won) return;
+    for (var r = 0; r < N; r++) {
+      for (var c = 0; c < N; c++) {
+        if (solution[r][c] !== "#" && letters[r][c] !== solution[r][c]) return;
+      }
+    }
+    won = true;
+    document.getElementById("winOverlay").hidden = false;
+  }
+
+  document.getElementById("winClose").addEventListener("click", function () {
+    document.getElementById("winOverlay").hidden = true;
+  });
+  document.getElementById("winAgain").addEventListener("click", function () {
+    document.getElementById("winOverlay").hidden = true;
+    clearBoard();
+  });
+
+  /* ---------- persistence ---------- */
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        letters: letters,
+        revealed: revealed,
+        savedAt: Date.now()
+      }));
+    } catch (err) {}
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      if (!data || !data.letters || data.letters.length !== N) return;
+      for (var r = 0; r < N; r++) {
+        for (var c = 0; c < N; c++) {
+          if (solution[r][c] === "#") continue;
+          var ch = data.letters[r] && data.letters[r][c];
+          if (typeof ch === "string" && /^[A-Z]$/.test(ch)) letters[r][c] = ch;
+          revealed[r][c] = !!(data.revealed && data.revealed[r] && data.revealed[r][c]);
+        }
+      }
+    } catch (err) {}
+  }
+
+  /* ---------- keyboard ---------- */
+
+  document.addEventListener("keydown", function (ev) {
+    if (ev.target && /INPUT|TEXTAREA/.test(ev.target.tagName)) return;
+    var k = ev.key;
+    if (ev.target && ev.target.tagName === "BUTTON" && (k === " " || k === "Enter")) return;
+    if (/^[a-zA-Z]$/.test(k)) {
+      ev.preventDefault();
+      typeLetter(k.toUpperCase());
+    } else if (k === "Backspace") {
+      ev.preventDefault();
+      backspace();
+    } else if (k === " " || k === "Enter") {
+      ev.preventDefault();
+      if (sel) {
+        var avail = cellEntry[sel.r + "," + sel.c] || {};
+        if (avail.H !== undefined && avail.V !== undefined) {
+          sel.dir = sel.dir === "H" ? "V" : "H";
+          render();
+        }
+      }
+    } else if (k.indexOf("Arrow") === 0) {
+      ev.preventDefault();
+      moveArrow(k);
+    }
+  });
+
+  function moveArrow(k) {
+    if (!sel) return;
+    var dr = k === "ArrowDown" ? 1 : k === "ArrowUp" ? -1 : 0;
+    var dc = k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0;
+    var r = sel.r + dr, c = sel.c + dc;
+    if (r < 0 || c < 0 || r >= N || c >= N || solution[r][c] === "#") return;
+    selectCell(r, c, dr !== 0 ? "V" : "H");
+  }
+
+  /* ---------- init ---------- */
+
+  load();
+  var first = null;
+  for (var r0 = 0; r0 < N && !first; r0++) {
+    for (var c0 = 0; c0 < N && !first; c0++) {
+      if (solution[r0][c0] !== "#") first = [r0, c0];
+    }
+  }
+  if (first) selectCell(first[0], first[1], "H");
+  render();
+  resizePad();
+  window.addEventListener("resize", function () {
+    resizePad();
+    redrawPad();
+  });
+})();
+
+</script>
+</body>
+</html>
