@@ -282,6 +282,7 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
 .win-card h2 { margin: 6px 0; }
 .win-card p { margin: 0 0 14px; color: #5a4e3a; }
 .win-card button + button { margin-left: 6px; }
+.win-card button.danger { background: #f3c0b7; }
 .win-card button {
   padding: 10px 16px;
   border: 2px solid #17130e;
@@ -356,6 +357,15 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
 </div>
 
 <div id="toast" class="toast" hidden></div>
+
+<div id="confirmOverlay" class="overlay" hidden>
+  <div class="win-card">
+    <h2>Tem certeza?</h2>
+    <p id="confirmText"></p>
+    <button id="confirmCancel">Cancelar</button>
+    <button id="confirmYes" class="danger">Confirmar</button>
+  </div>
+</div>
 
 <div id="winOverlay" class="overlay" hidden>
   <div class="win-card">
@@ -1217,6 +1227,23 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
 
   /* ---------- actions ---------- */
 
+  var confirmAction = null;
+  function askConfirm(msg, onYes) {
+    document.getElementById("confirmText").textContent = msg;
+    confirmAction = onYes;
+    document.getElementById("confirmOverlay").hidden = false;
+  }
+  document.getElementById("confirmYes").addEventListener("click", function () {
+    document.getElementById("confirmOverlay").hidden = true;
+    var fn = confirmAction;
+    confirmAction = null;
+    if (fn) fn();
+  });
+  document.getElementById("confirmCancel").addEventListener("click", function () {
+    document.getElementById("confirmOverlay").hidden = true;
+    confirmAction = null;
+  });
+
   var toastTimer = null;
   function toast(msg) {
     var t = document.getElementById("toast");
@@ -1254,7 +1281,10 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
   });
 
   document.getElementById("btnReveal").addEventListener("click", function () {
-    if (!window.confirm("Revelar todas as respostas desta edição?")) return;
+    askConfirm("Revelar todas as respostas desta edição?", revealAll);
+  });
+
+  function revealAll() {
     for (var r = 0; r < N; r++) {
       for (var c = 0; c < N; c++) {
         if (solution[r][c] === "#") continue;
@@ -1265,7 +1295,7 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
     }
     save();
     render();
-  });
+  }
 
   function clearBoard() {
     for (var r = 0; r < N; r++) {
@@ -1283,8 +1313,7 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
   }
 
   document.getElementById("btnClear").addEventListener("click", function () {
-    if (!window.confirm("Apagar tudo desta edição e começar de novo?")) return;
-    clearBoard();
+    askConfirm("Apagar tudo desta edição e começar de novo?", clearBoard);
   });
 
   /* ---------- win ---------- */
