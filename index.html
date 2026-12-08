@@ -156,13 +156,16 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
 .chip.best { background: #17130e; color: #fffdf6; }
 
 .keypad {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 6px;
   margin-top: 10px;
 }
+.key-row { display: flex; gap: 5px; }
 .key {
-  padding: 9px 0;
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
   font-size: 16px;
   font-weight: 700;
   font-family: "Trebuchet MS", Verdana, sans-serif;
@@ -171,7 +174,7 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
   background: #fffdf6;
   cursor: pointer;
 }
-.key.wide { grid-column: span 2; }
+.key.del { flex: 1.6; background: #f3ead7; }
 
 .mode-switch { display: flex; gap: 8px; margin-top: 10px; }
 .mode {
@@ -318,7 +321,7 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
   <section id="padPanel">
     <div class="pad-panel">
       <div class="pad-head">
-        <span class="pad-label">Escreva a letra com a caneta</span>
+        <span class="pad-label" id="padLabel">Escreva a letra com a caneta</span>
         <span class="pad-actions">
           <button id="undoStroke" title="Desfazer traço">↩</button>
           <button id="clearCell" title="Apagar letra">⌫</button>
@@ -399,6 +402,15 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
   };
 
   var RESAMPLE_TOTAL = 64;
+
+  var CONFIG = {
+    dirWeight: 15,
+    rotations: [-10, 0, 10],
+    variantShears: [],
+    variantScales: [],
+    occWeight: 0,
+    histWeight: 0
+  };
 
   function strokeLength(pts) {
     var len = 0;
@@ -491,7 +503,7 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
 
   function chamfer(a, b) {
     if (!a.length || !b.length) return Infinity;
-    var DIR_WEIGHT = api.config.dirWeight;
+    var DIR_WEIGHT = CONFIG.dirWeight;
     function oneWay(src, dst) {
       var sum = 0;
       for (var i = 0; i < src.length; i++) {
@@ -513,12 +525,78 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
     return (oneWay(a, b) + oneWay(b, a)) / 2;
   }
 
-  var templatePoints = {};
-  Object.keys(TEMPLATES).forEach(function (letter) {
-    templatePoints[letter] = normalize(resampleStrokes(TEMPLATES[letter], RESAMPLE_TOTAL));
-  });
+  function occupancy(points, bins) {
+    bins = bins || 4;
+    var occ = new Array(bins * bins).fill(0);
+    points.forEach(function (p) {
+      var bx = Math.floor((p[0] + 32) / 64 * bins);
+      var by = Math.floor((p[1] + 32) / 64 * bins);
+      bx = Math.max(0, Math.min(bins - 1, bx));
+      by = Math.max(0, Math.min(bins - 1, by));
+      occ[by * bins + bx]++;
+    });
+    var total = points.length || 1;
+    return occ.map(function (v) { return v / total; });
+  }
 
-  function rotations() { return api.config.rotations; }
+  function dirHist(points, bins) {
+    bins = bins || 8;
+    var hist = new Array(bins).fill(0);
+    points.forEach(function (p) {
+      if (!p[2] && !p[3]) return;
+      var ang = Math.atan2(p[3], p[2]);
+      var bin = Math.floor((ang + Math.PI) / (2 * Math.PI) * bins) % bins;
+      hist[bin]++;
+    });
+    var total = hist.reduce(function (a, b) { return a + b; }, 0) || 1;
+    return hist.map(function (v) { return v / total; });
+  }
+
+  function l1(a, b) {
+    var s = 0;
+    for (var i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]);
+    return s;
+  }
+
+  function variantStrokes(strokes) {
+    var out = [strokes];
+    CONFIG.variantShears.forEach(function (sh) {
+      out.push(strokes.map(function (st) {
+        return st.map(function (p) { return [p[0] + sh * (p[1] - 50), p[1]]; });
+      }));
+    });
+    CONFIG.variantScales.forEach(function (sx) {
+      out.push(strokes.map(function (st) {
+        return st.map(function (p) { return [(p[0] - 50) * sx + 50, p[1]]; });
+      }));
+    });
+    return out;
+  }
+
+  var templateVariants = {};
+  function buildTemplates() {
+    templateVariants = {};
+    Object.keys(TEMPLATES).forEach(function (letter) {
+      templateVariants[letter] = variantStrokes(TEMPLATES[letter]).map(function (strokes) {
+        var pts = normalize(resampleStrokes(strokes, RESAMPLE_TOTAL));
+        return { pts: pts, occ: occupancy(pts), hist: dirHist(pts) };
+      });
+    });
+  }
+  buildTemplates();
+
+  function addTemplate(letter, strokes) {
+    if (!templateVariants[letter]) return;
+    var pts = normalize(resampleStrokes(strokes, RESAMPLE_TOTAL));
+    if (!pts.length) return;
+    templateVariants[letter].push({ pts: pts, occ: occupancy(pts), hist: dirHist(pts) });
+  }
+
+  function templateCount(letter) {
+    return templateVariants[letter] ? templateVariants[letter].length : 0;
+  }
+
+  function rotations() { return CONFIG.rotations; }
 
   function rotatePoints(points, angleDeg) {
     var a = angleDeg * Math.PI / 180;
@@ -537,31 +615,48 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
     topN = topN || 3;
     var pts = normalize(resampleStrokes(strokes, RESAMPLE_TOTAL));
     if (!pts.length) return [];
-    var letters = Object.keys(templatePoints);
+    var letters = Object.keys(templateVariants);
     if (alphabet && alphabet.length) {
       letters = letters.filter(function (l) { return alphabet.indexOf(l) !== -1; });
     }
+    var occW = CONFIG.occWeight;
+    var histW = CONFIG.histWeight;
+    var occIn = occupancy(pts);
+    var histIn = dirHist(pts);
+
+    function scoreVariant(v, rotated, occR, histR) {
+      return chamfer(rotated, v.pts) + occW * l1(occR, v.occ) + histW * l1(histR, v.hist);
+    }
+
     var best = {};
     letters.forEach(function (letter) {
-      best[letter] = chamfer(pts, templatePoints[letter]);
+      var variants = templateVariants[letter];
+      var d = Infinity;
+      variants.forEach(function (v) {
+        d = Math.min(d, scoreVariant(v, pts, occIn, histIn));
+      });
+      best[letter] = d;
     });
     var shortlist = letters.slice().sort(function (a, b) { return best[a] - best[b]; }).slice(0, 8);
     shortlist.forEach(function (letter) {
       rotations().forEach(function (angle) {
         if (angle === 0) return;
         var rotated = rotatePoints(pts, angle);
-        var d = chamfer(rotated, templatePoints[letter]);
-        if (d < best[letter]) best[letter] = d;
+        var occR = occW ? occupancy(rotated) : occIn;
+        var histR = histW ? dirHist(rotated) : histIn;
+        templateVariants[letter].forEach(function (v) {
+          var d = scoreVariant(v, rotated, occR, histR);
+          if (d < best[letter]) best[letter] = d;
+        });
       });
     });
     var results = letters.map(function (letter) {
       return { letter: letter, distance: best[letter] };
     });
     results.sort(function (a, b) { return a.distance - b.distance; });
-    var top = results.slice(0, topN).map(function (r) {
+    return results.slice(0, topN).map(function (r) {
       return { letter: r.letter, confidence: Math.max(0, Math.min(1, 1 - r.distance / 28)) };
     });
-    return top;
   }
 
   var api = {
@@ -570,7 +665,10 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
     resampleStrokes: resampleStrokes,
     normalize: normalize,
     chamfer: chamfer,
-    config: { dirWeight: 15, rotations: [-10, 0, 10] }
+    rebuild: buildTemplates,
+    addTemplate: addTemplate,
+    templateCount: templateCount,
+    config: CONFIG
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.CrosswordRecognizer = api;
@@ -585,6 +683,8 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
   var Rec = window.CrosswordRecognizer;
   var STORAGE_PREFIX = "cl0udly-crossword-v2:";
   var LAST_KEY = "cl0udly-crossword-v2:last";
+  var LEARN_KEY = "cl0udly-crossword-learn:v1";
+  var learned = {};
 
   var currentEdition = 0;
   var PUZZLE = null;
@@ -786,6 +886,48 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
   var padTarget = null;
   var padSettled = false;
   var recognizeTimer = null;
+  var lastPadStrokes = null;
+
+  function setPadHint(msg) {
+    document.getElementById("padLabel").textContent = msg || "Escreva a letra com a caneta";
+  }
+
+  function simplifyStrokes(list) {
+    return list.map(function (s) {
+      var stepN = Math.max(1, Math.ceil(s.length / 16));
+      var out = [];
+      for (var i = 0; i < s.length; i += stepN) out.push([Math.round(s[i][0]), Math.round(s[i][1])]);
+      var last = s[s.length - 1];
+      if (out.length && (out[out.length - 1][0] !== Math.round(last[0]) || out[out.length - 1][1] !== Math.round(last[1]))) {
+        out.push([Math.round(last[0]), Math.round(last[1])]);
+      }
+      return out;
+    });
+  }
+
+  function learnLetter(letter) {
+    if (!lastPadStrokes || !lastPadStrokes.length) return;
+    var simplified = simplifyStrokes(lastPadStrokes);
+    learned[letter] = learned[letter] || [];
+    if (learned[letter].length >= 25) learned[letter].shift();
+    learned[letter].push(simplified);
+    Rec.addTemplate(letter, simplified);
+    try { localStorage.setItem(LEARN_KEY, JSON.stringify(learned)); } catch (err) {}
+  }
+
+  function loadLearned() {
+    try {
+      var data = JSON.parse(localStorage.getItem(LEARN_KEY) || "{}");
+      Object.keys(data).forEach(function (letter) {
+        if (!/^[A-Z]$/.test(letter) || !Array.isArray(data[letter])) return;
+        data[letter].slice(-25).forEach(function (strokes) {
+          if (!Array.isArray(strokes) || !strokes.length) return;
+          Rec.addTemplate(letter, strokes);
+          (learned[letter] = learned[letter] || []).push(strokes);
+        });
+      });
+    } catch (err) {}
+  }
 
   function padVisible() {
     return !document.getElementById("padPanel").hidden;
@@ -841,8 +983,10 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
     strokes = [];
     padTarget = null;
     padSettled = false;
+    lastPadStrokes = null;
     clearTimeout(recognizeTimer);
     updateCandidates([]);
+    setPadHint("");
     redrawPad();
   }
 
@@ -918,6 +1062,7 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
 
   function applyCandidate(letter) {
     if (!padTarget) return;
+    if (letters[padTarget.r][padTarget.c] !== letter) learnLetter(letter);
     letters[padTarget.r][padTarget.c] = letter;
     wrong[padTarget.r][padTarget.c] = false;
     revealed[padTarget.r][padTarget.c] = false;
@@ -930,9 +1075,13 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
 
   function recognizePad() {
     if (!strokes.length || !padTarget) return;
+    lastPadStrokes = strokes.map(function (s) { return s.slice(); });
     var res = Rec.recognize(strokes, 5, alphabet);
     updateCandidates(res);
-    if (res.length && res[0].confidence >= 0.3) {
+    var sure = res.length && res[0].confidence >= 0.35 &&
+      (res.length < 2 || res[0].confidence - res[1].confidence >= 0.06);
+    if (sure) {
+      setPadHint("");
       letters[padTarget.r][padTarget.c] = res[0].letter;
       wrong[padTarget.r][padTarget.c] = false;
       revealed[padTarget.r][padTarget.c] = false;
@@ -944,6 +1093,8 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
       save();
       render();
       checkWin();
+    } else if (res.length) {
+      setPadHint("Não entendi direito — escolha a letra abaixo");
     }
   }
 
@@ -974,18 +1125,29 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
   /* ---------- keypad & modes ---------- */
 
   var keypadEl = document.getElementById("keypad");
-  "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(function (ch) {
-    var b = document.createElement("button");
-    b.className = "key";
-    b.textContent = ch;
-    b.addEventListener("click", function () { typeLetter(ch); });
-    keypadEl.appendChild(b);
+  [
+    "QWERTYUIOP".split(""),
+    "ASDFGHJKL".split(""),
+    "ZXCVBNM".split("")
+  ].forEach(function (row, rowIdx) {
+    var rowEl = document.createElement("div");
+    rowEl.className = "key-row";
+    row.forEach(function (ch) {
+      var b = document.createElement("button");
+      b.className = "key";
+      b.textContent = ch;
+      b.addEventListener("click", function () { typeLetter(ch); });
+      rowEl.appendChild(b);
+    });
+    if (rowIdx === 2) {
+      var del = document.createElement("button");
+      del.className = "key del";
+      del.textContent = "⌫";
+      del.addEventListener("click", backspace);
+      rowEl.appendChild(del);
+    }
+    keypadEl.appendChild(rowEl);
   });
-  var del = document.createElement("button");
-  del.className = "key wide";
-  del.textContent = "⌫";
-  del.addEventListener("click", backspace);
-  keypadEl.appendChild(del);
 
   var modePen = document.getElementById("modePen");
   var modeKeys = document.getElementById("modeKeys");
@@ -1248,6 +1410,7 @@ header h1 { font-size: 26px; margin: 0; letter-spacing: .4px; }
     startEdition(Number(selectEl.value));
   });
 
+  loadLearned();
   var lastIdx = 0;
   try {
     var rawLast = parseInt(localStorage.getItem(LAST_KEY), 10);
